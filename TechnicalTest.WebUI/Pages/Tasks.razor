@@ -1,0 +1,185 @@
+@page "/tasks"
+@inject ITaskService TaskService
+
+<PageTitle>Tasks</PageTitle>
+
+<MudContainer MaxWidth="MaxWidth.Medium" Class="mt-4">
+    <MudPaper Class="pa-4 mb-4" Elevation="2">
+        <MudText Typo="Typo.h5" Class="mb-2">Task Management</MudText>
+        <EditForm Model="newTask" OnValidSubmit="CreateTaskAsync">
+            <MudGrid GutterSize="2">
+                <MudItem xs="12" md="5">
+                    <MudTextField @bind-Value="newTask.Title" Label="Title" Required="true" Disabled="@isBusy" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="5">
+                    <MudTextField @bind-Value="newTask.Description" Label="Description (optional)" Disabled="@isBusy" Immediate="true" />
+                </MudItem>
+                <MudItem xs="12" md="2">
+                    <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="@isBusy" Type="Button" OnClick="CreateTaskAsync" Class="w-100">Add Task</MudButton>
+                </MudItem>
+            </MudGrid>
+        </EditForm>
+    </MudPaper>
+
+    <MudStack Row AlignItems="center" Justify="space-between" Class="mb-2">
+        <MudButtonGroup Color="Color.Default" Variant="Variant.Outlined">
+            <MudButton OnClick="@(() => ChangeFilter(TaskFilter.All))" Disabled="@isBusy" Variant="@(filter==TaskFilter.All?Variant.Filled:Variant.Outlined)">All</MudButton>
+            <MudButton OnClick="@(() => ChangeFilter(TaskFilter.Pending))" Disabled="@isBusy" Variant="@(filter==TaskFilter.Pending?Variant.Filled:Variant.Outlined)">Pending</MudButton>
+            <MudButton OnClick="@(() => ChangeFilter(TaskFilter.Completed))" Disabled="@isBusy" Variant="@(filter==TaskFilter.Completed?Variant.Filled:Variant.Outlined)">Completed</MudButton>
+        </MudButtonGroup>
+        <MudText Typo="Typo.caption" Class="ml-2">@status</MudText>
+    </MudStack>
+
+    @if (items is null)
+    {
+        <MudProgressCircular Color="Color.Primary" Indeterminate="true" />
+    }
+    else if (items.Count == 0)
+    {
+        <MudAlert Severity="Severity.Info">No tasks found for this filter.</MudAlert>
+    }
+    else
+    {
+        <MudTable Items="items" Dense="true">
+            <HeaderContent>
+                <MudTh></MudTh>
+                <MudTh>Title</MudTh>
+                <MudTh>Description</MudTh>
+                <MudTh>Created</MudTh>
+                <MudTh></MudTh>
+            </HeaderContent>
+            <RowTemplate>
+                <MudTd>
+                    <MudCheckBox Checked="@context.IsCompleted" T="bool" Disabled="@isBusy" @onchange="async _ => await ToggleAsync(context)" />
+                </MudTd>
+                <MudTd>
+                    <MudText Class="@(context.IsCompleted ? "text-decoration-line-through mud-text mud-secondary-text" : string.Empty)"><b>@context.Title</b></MudText>
+                </MudTd>
+                <MudTd>
+                    <MudText Class="mud-secondary-text">@context.Description</MudText>
+                </MudTd>
+                <MudTd>
+                    <MudText Class="mud-secondary-text">@context.CreatedAt.ToLocalTime().ToString("g")</MudText>
+                </MudTd>
+                <MudTd>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Delete" Color="Color.Error" Disabled="@isBusy" OnClick="async _ => await DeleteAsync(context)" />
+                </MudTd>
+            </RowTemplate>
+        </MudTable>
+    }
+</MudContainer>
+
+@code {
+    private List<TaskItem>? items;
+    private TaskFilter filter = TaskFilter.All;
+    private string status = string.Empty;
+    private bool isBusy = false;
+    private CancellationTokenSource? cts;
+
+    private TaskCreateModel newTask = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        SetBusy("Loading tasks...");
+        cts?.Cancel();
+        cts = new CancellationTokenSource();
+        try
+        {
+            var result = await TaskService.GetTasksAsync(filter, cts.Token);
+            items = result.ToList();
+            status = $"Loaded {items.Count} task(s).";
+        }
+        catch (Exception ex)
+        {
+            status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            ClearBusy();
+            StateHasChanged();
+        }
+    }
+
+    private async Task CreateTaskAsync()
+    {
+        if (string.IsNullOrWhiteSpace(newTask.Title)) return;
+        SetBusy("Adding task...");
+        try
+        {
+            var created = await TaskService.AddTaskAsync(newTask.Title, newTask.Description);
+            newTask = new();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            ClearBusy();
+        }
+    }
+
+    private async Task ToggleAsync(TaskItem item)
+    {
+        SetBusy("Updating...");
+        try
+        {
+            var updated = await TaskService.ToggleCompleteAsync(item.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            ClearBusy();
+        }
+    }
+
+    private async Task DeleteAsync(TaskItem item)
+    {
+        SetBusy("Deleting...");
+        try
+        {
+            var ok = await TaskService.DeleteTaskAsync(item.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            ClearBusy();
+        }
+    }
+
+    private void ChangeFilter(TaskFilter f)
+    {
+        filter = f;
+        _ = LoadAsync();
+    }
+
+    private void SetBusy(string msg)
+    {
+        isBusy = true; status = msg;
+    }
+
+    private void ClearBusy()
+    {
+        isBusy = false;
+    }
+
+    private class TaskCreateModel
+    {
+        public string Title { get; set; } = string.Empty;
+        public string? Description { get; set; }
+    }
+}
