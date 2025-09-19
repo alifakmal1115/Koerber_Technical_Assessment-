@@ -40,18 +40,19 @@
     }
     else
     {
-        <MudTable Items="items" Dense="true">
+        <MudTable Items="items" Dense="true" MultiSelection="true" ShowCheckboxes="true" @bind-SelectedItems="selectedItems">
+            <ToolBarContent>
+                <MudButton Color="Color.Success" Variant="Variant.Filled" Disabled="@(isBusy || selectedItems.Count == 0)" OnClick="CompleteSelectedAsync">
+                    Complete Selected (@selectedItems.Count)
+                </MudButton>
+            </ToolBarContent>
             <HeaderContent>
-                <MudTh></MudTh>
                 <MudTh>Title</MudTh>
                 <MudTh>Description</MudTh>
                 <MudTh>Created</MudTh>
                 <MudTh></MudTh>
             </HeaderContent>
             <RowTemplate>
-                <MudTd>
-                    <MudCheckBox Checked="@context.IsCompleted" T="bool" Disabled="@isBusy" @onchange="async _ => await ToggleAsync(context)" />
-                </MudTd>
                 <MudTd>
                     <MudText Class="@(context.IsCompleted ? "text-decoration-line-through mud-text mud-secondary-text" : string.Empty)"><b>@context.Title</b></MudText>
                 </MudTd>
@@ -127,10 +128,35 @@
 
     private async Task ToggleAsync(TaskItem item)
     {
+        // No longer used for checkbox toggling; kept for potential future inline toggles.
         SetBusy("Updating...");
         try
         {
             var updated = await TaskService.ToggleCompleteAsync(item.Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            status = $"Error: {ex.Message}";
+        }
+        finally
+        {
+            ClearBusy();
+        }
+    }
+
+    private async Task CompleteSelectedAsync()
+    {
+        if (selectedItems is null || selectedItems.Count == 0) return;
+        SetBusy("Completing selected tasks...");
+        try
+        {
+            var toComplete = selectedItems.Where(t => !t.IsCompleted).Select(t => t.Id).ToList();
+            foreach (var id in toComplete)
+            {
+                await TaskService.ToggleCompleteAsync(id);
+            }
+            selectedItems.Clear();
             await LoadAsync();
         }
         catch (Exception ex)
@@ -182,4 +208,6 @@
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
     }
+
+    private HashSet<TaskItem> selectedItems = new();
 }
