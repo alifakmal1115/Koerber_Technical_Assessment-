@@ -21,7 +21,7 @@
         </EditForm>
     </MudPaper>
 
-    <MudStack Row AlignItems="center" Justify="space-between" Class="mb-2">
+    <MudStack Row AlignItems="AlignItems.Center" Justify="Justify.SpaceBetween" Class="mb-2">
         <MudButtonGroup Color="Color.Default" Variant="Variant.Outlined">
             <MudButton OnClick="@(() => ChangeFilter(TaskFilter.All))" Disabled="@isBusy" Variant="@(filter==TaskFilter.All?Variant.Filled:Variant.Outlined)">All</MudButton>
             <MudButton OnClick="@(() => ChangeFilter(TaskFilter.Pending))" Disabled="@isBusy" Variant="@(filter==TaskFilter.Pending?Variant.Filled:Variant.Outlined)">Pending</MudButton>
