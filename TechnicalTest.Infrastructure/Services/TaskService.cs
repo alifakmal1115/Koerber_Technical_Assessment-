@@ -54,6 +54,31 @@ public class TaskService : ITaskService
         return entity;
     }
 
+    public async Task<TaskItem?> UpdateTitleAsync(int id, string title, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Title is required", nameof(title));
+        var entity = await _db.Tasks.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (entity is null)
+            return null;
+        entity.Title = title.Trim();
+        await _db.SaveChangesAsync(cancellationToken);
+        return entity;
+    }
+
+    public async Task<TaskItem?> UpdateTaskAsync(int id, string title, string? description, CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(title))
+            throw new ArgumentException("Title is required", nameof(title));
+        var entity = await _db.Tasks.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);
+        if (entity is null)
+            return null;
+        entity.Title = title.Trim();
+        entity.Description = string.IsNullOrWhiteSpace(description) ? null : description.Trim();
+        await _db.SaveChangesAsync(cancellationToken);
+        return entity;
+    }
+
     public async Task<bool> DeleteTaskAsync(int id, CancellationToken cancellationToken = default)
     {
         var entity = await _db.Tasks.FirstOrDefaultAsync(t => t.Id == id, cancellationToken);

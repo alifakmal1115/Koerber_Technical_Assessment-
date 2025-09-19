@@ -1,5 +1,6 @@
 @page "/tasks"
 @inject ITaskService TaskService
+@inject IDialogService DialogService
 
 <PageTitle>Tasks</PageTitle>
 
@@ -63,6 +64,7 @@
                     <MudText Class="mud-secondary-text">@context.CreatedAt.ToLocalTime().ToString("g")</MudText>
                 </MudTd>
                 <MudTd>
+                    <MudIconButton Icon="@Icons.Material.Outlined.Edit" Color="Color.Primary" Disabled="@isBusy" OnClick="async _ => await EditAsync(context)" Class="mr-1" />
                     <MudIconButton Icon="@Icons.Material.Outlined.Delete" Color="Color.Error" Disabled="@isBusy" OnClick="async _ => await DeleteAsync(context)" />
                 </MudTd>
             </RowTemplate>
@@ -166,6 +168,45 @@
         finally
         {
             ClearBusy();
+        }
+    }
+
+    private async Task EditAsync(TaskItem item)
+    {
+        var parameters = new DialogParameters
+        {
+            ["Task"] = item
+        };
+        var options = new DialogOptions { CloseOnEscapeKey = true, MaxWidth = MaxWidth.Small, FullWidth = false };
+        var dialog = DialogService.Show<TechnicalTest.WebUI.Components.EditTaskDialog>("Edit Task", parameters, options);
+        var result = await dialog.Result;
+        if (result.Cancelled) return;
+
+        if (result.Data is TechnicalTest.WebUI.Components.EditTaskDialog.EditResult edit)
+        {
+            SetBusy("Saving changes...");
+            try
+            {
+                var titleChanged = !string.Equals(edit.Title, item.Title, StringComparison.Ordinal);
+                var descChanged = !string.Equals(edit.Description ?? string.Empty, item.Description ?? string.Empty, StringComparison.Ordinal);
+                if (titleChanged || descChanged)
+                {
+                    await TaskService.UpdateTaskAsync(item.Id, edit.Title, edit.Description);
+                }
+                if (edit.DesiredCompleted != item.IsCompleted)
+                {
+                    await TaskService.ToggleCompleteAsync(item.Id);
+                }
+                await LoadAsync();
+            }
+            catch (Exception ex)
+            {
+                status = $"Error: {ex.Message}";
+            }
+            finally
+            {
+                ClearBusy();
+            }
         }
     }
 

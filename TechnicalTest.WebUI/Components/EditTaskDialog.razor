@@ -1,0 +1,59 @@
+@using MudBlazor
+@using TechnicalTest.Domain.Entities
+
+@inherits ComponentBase
+
+<MudDialog>
+    <DialogContent>
+        <MudStack Spacing="2">
+            <MudText Typo="Typo.h6">Edit Task</MudText>
+            <MudTextField @bind-Value="title" Label="Title" Required="true" Immediate="true" />
+            <MudTextField @bind-Value="description" Label="Description" />
+            <MudSwitch @bind-Checked="desiredCompleted" Color="Color.Primary" Label="Completed" />
+            <MudText Typo="Typo.caption" Class="mud-secondary-text">
+                Toggle to set task status. Turn off to make it Pending.
+            </MudText>
+        </MudStack>
+    </DialogContent>
+    <DialogActions>
+        <MudButton Color="Color.Default" Variant="Variant.Text" OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" Variant="Variant.Filled" Disabled="string.IsNullOrWhiteSpace(title)" OnClick="Save">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] MudDialogInstance MudDialog { get; set; } = default!;
+
+    [Parameter] public TaskItem Task { get; set; } = default!;
+
+    private string title = string.Empty;
+    private string? description;
+    private bool desiredCompleted;
+
+    protected override void OnInitialized()
+    {
+        title = Task?.Title ?? string.Empty;
+        description = Task?.Description;
+        desiredCompleted = Task?.IsCompleted ?? false;
+    }
+
+    private void Cancel() => MudDialog.Cancel();
+
+    private void Save()
+    {
+        var result = new EditResult
+        {
+            Title = title.Trim(),
+            Description = string.IsNullOrWhiteSpace(description) ? null : description,
+            DesiredCompleted = desiredCompleted
+        };
+        MudDialog.Close(DialogResult.Ok(result));
+    }
+
+    public class EditResult
+    {
+        public string Title { get; set; } = string.Empty;
+        public string? Description { get; set; }
+        public bool DesiredCompleted { get; set; }
+    }
+}
